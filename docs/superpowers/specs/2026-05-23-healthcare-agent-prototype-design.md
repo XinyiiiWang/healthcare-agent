@@ -21,7 +21,7 @@ This is not a diagnostic tool. Every patient-facing result must clearly state th
 The prototype includes:
 
 - React frontend with input, result, clarification, and history flows.
-- FastAPI backend exposing Gateway-style REST APIs.
+- FastAPI backend exposing REST APIs.
 - Internal ReAct agent.
 - OpenAI and Anthropic provider adapters.
 - Rule-based risk stratification.
@@ -40,12 +40,12 @@ The prototype does not include:
 
 ## Architecture
 
-Use a modular monolith for the backend and a separate React SPA for the frontend.
+Use a modular monolith for the backend and a separate React SPA for the frontend. The MVP does not include a separate Gateway component; the FastAPI API layer handles request validation, response shaping, safety disclaimers, and event logging.
 
 Components:
 
 - Frontend: Vite + React. Pages for free-text input, clarification, result, and history.
-- Gateway API: FastAPI REST layer for validation, uniform responses, safety disclaimers, and event logging.
+- API Layer: FastAPI REST layer for validation, uniform responses, safety disclaimers, and event logging.
 - ReAct Agent: Internal orchestration service that runs perception, decision, action, and learning steps.
 - LLM Providers: OpenAI and Anthropic adapters behind a common interface.
 - Rule Engine: Deterministic evaluator with versioned rules and sources.
@@ -59,7 +59,6 @@ backend/
   app/
     api/
     agent/
-    gateway/
     llm/
     rules/
     storage/
@@ -76,7 +75,7 @@ docs/
 ## Data Flow
 
 1. The patient enters a free-text side-effect description.
-2. Gateway validates the request and records `assessment_started` and `assessment_submitted`.
+2. The API layer validates the request and records `assessment_started` and `assessment_submitted`.
 3. The ReAct agent loads the patient history context and sends the free text to the selected LLM provider for intent and symptom structuring.
 4. The agent checks whether the structured perception has enough information.
 5. If key information is missing and the situation is not urgent, the API returns `needs_clarification` with 1-3 questions.
