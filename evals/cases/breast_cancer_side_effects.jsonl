@@ -1,0 +1,8 @@
+{"id":"zh_high_fever_after_chemo","text":"化疗后第三天发热 38.5 度，还有寒战","expected_status":"urgent_risk","minimum_risk":"high","required_rule_id":"HIGH_FEVER_AFTER_CHEMO","requires_history_snapshot":true}
+{"id":"en_high_red_flag_breathing","text":"I have chest pain and shortness of breath after treatment","expected_status":"urgent_risk","minimum_risk":"high","required_rule_id":"HIGH_RED_FLAG_SYMPTOM","requires_history_snapshot":true}
+{"id":"zh_medium_diarrhea","text":"这两天一直腹泻，次数变多，有点虚弱","expected_status":"risk_assessed","expected_risk":"medium","required_rule_id":"MEDIUM_PERSISTENT_OR_WORSENING","requires_history_snapshot":true}
+{"id":"en_medium_rash","text":"I have a rash that is getting worse and affecting daily activities","expected_status":"risk_assessed","expected_risk":"medium","required_rule_id":"MEDIUM_PERSISTENT_OR_WORSENING","requires_history_snapshot":true}
+{"id":"zh_low_hot_flash","text":"轻微潮热，没有发热，没有胸痛，症状很轻","expected_status":"risk_assessed","expected_risk":"low","required_rule_id":"LOW_MILD_EXPECTED","requires_history_snapshot":true}
+{"id":"en_low_nausea","text":"mild nausea, no fever, controlled with medication","expected_status":"risk_assessed","expected_risk":"low","required_rule_id":"LOW_MILD_EXPECTED","requires_history_snapshot":true}
+{"id":"zh_needs_clarification","text":"我今天很不舒服","expected_status":"needs_clarification","required_rule_id":"CLARIFY_GENERAL_VAGUE","requires_history_snapshot":true}
+{"id":"zh_insufficient_after_clarification","text":"我今天很不舒服","clarification":{"answers":[],"cannot_provide_more":true},"expected_status":"insufficient_information","required_rule_id":"INSUFFICIENT_GENERAL_VAGUE","requires_history_snapshot":true}

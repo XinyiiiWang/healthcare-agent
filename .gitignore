@@ -1,8 +1,10 @@
 .superpowers/
 __pycache__/
 .venv/
+.pytest_cache/
 node_modules/
 dist/
+*.tsbuildinfo
 .env
 *.db
 eval_reports/

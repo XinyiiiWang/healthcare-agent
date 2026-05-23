@@ -1,0 +1,14 @@
+ASSESSMENT_STARTED = "assessment_started"
+ASSESSMENT_SUBMITTED = "assessment_submitted"
+RESULT_VIEWED = "result_viewed"
+CONTACT_TEAM_CLICKED = "contact_team_clicked"
+ASSESSMENT_CLOSED = "assessment_closed"
+
+
+REQUIRED_EVENTS = {
+    ASSESSMENT_STARTED,
+    ASSESSMENT_SUBMITTED,
+    RESULT_VIEWED,
+    CONTACT_TEAM_CLICKED,
+    ASSESSMENT_CLOSED,
+}
