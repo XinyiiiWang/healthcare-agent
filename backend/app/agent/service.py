@@ -143,6 +143,7 @@ class AssessmentService:
             ),
             perception=perception,
             patient_context=data["history_snapshot"]["snapshot_json"] if data["history_snapshot"] else {},
+            contact_request_status=data["contact_request_status"],
         )
 
     def _patient_context(self, patient_id: str, text: str) -> dict[str, Any]:

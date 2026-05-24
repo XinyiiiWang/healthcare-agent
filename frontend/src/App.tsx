@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, ClipboardList, History, Loader2, MessageSquareMore, Send, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClipboardList, History, Loader2, MessageSquareMore, Send, ShieldCheck, XCircle } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   Assessment,
@@ -27,6 +27,7 @@ export default function App() {
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [clarification, setClarification] = useState("");
   const [loading, setLoading] = useState(false);
+  const [contactLoading, setContactLoading] = useState(false);
   const [error, setError] = useState("");
 
   const riskClass = useMemo(() => {
@@ -90,9 +91,24 @@ export default function App() {
 
   async function handleContact() {
     if (!assessment) return;
-    await contactTeam(assessment.assessment_id, "Patient clicked contact care team");
-    const refreshed = await fetchAssessment(assessment.assessment_id);
-    setAssessment(refreshed);
+    setContactLoading(true);
+    setError("");
+    try {
+      await contactTeam(assessment.assessment_id, "Patient clicked contact care team");
+      const refreshed = await fetchAssessment(assessment.assessment_id);
+      setAssessment(refreshed);
+      setHistory((items) =>
+        items.map((item) =>
+          item.assessment_id === refreshed.assessment_id
+            ? { ...item, contact_request_status: refreshed.contact_request_status }
+            : item
+        )
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "创建协同请求失败");
+    } finally {
+      setContactLoading(false);
+    }
   }
 
   async function handleClose() {
@@ -188,15 +204,28 @@ export default function App() {
             <section className="details-grid">
               <Info title="是否建议联系团队" value={assessment.contact_team_recommended ? "建议联系" : "暂不强制"} />
               <Info title="依据" value={assessment.rationale} />
-              <Info title="规则" value={assessment.evidence.matched_rule_id || assessment.evidence.insufficiency_rule_id || "未命中"} />
-              <Info title="版本" value={`rule ${assessment.audit.rule_version} · agent ${assessment.audit.agent_version}`} />
-              <Info title="生成时间" value={new Date(assessment.audit.generated_at).toLocaleString()} />
-              <Info title="Provider" value={`${assessment.audit.provider} / ${assessment.audit.model}`} />
+              <Info title="协同请求" value={assessment.contact_request_status === "created" ? "已创建" : "未创建"} />
             </section>
 
+            <details className="audit-panel">
+              <summary>
+                <ShieldCheck size={18} />
+                内部审计信息
+              </summary>
+              <section className="details-grid audit-grid">
+                <Info title="命中规则" value={ruleAuditLabel(assessment)} />
+                <Info title="规则来源" value={assessment.evidence.rule_source} />
+                <Info title="生成时间" value={new Date(assessment.audit.generated_at).toLocaleString()} />
+                <Info title="规则版本" value={assessment.audit.rule_version} />
+                <Info title="Agent / Prompt" value={`${assessment.audit.agent_version} / ${assessment.audit.prompt_version}`} />
+                <Info title="Provider / Model" value={`${assessment.audit.provider} / ${assessment.audit.model}`} />
+              </section>
+            </details>
+
             <div className="actions">
-              <button className="primary" onClick={handleContact}>
-                <MessageSquareMore size={18} /> 联系团队
+              <button className="primary" onClick={handleContact} disabled={contactLoading || assessment.contact_request_status === "created"}>
+                {contactLoading ? <Loader2 className="spin" size={18} /> : <MessageSquareMore size={18} />}
+                {assessment.contact_request_status === "created" ? "协同请求已创建" : "联系团队"}
               </button>
               <button onClick={handleClose}>
                 <XCircle size={18} /> 关闭评估
@@ -249,4 +278,23 @@ function statusLabel(assessment: Assessment) {
   if (assessment.risk_level === "medium") return "中风险";
   if (assessment.risk_level === "low") return "低风险";
   return "评估完成";
+}
+
+function ruleAuditLabel(assessment: Assessment) {
+  const ruleIds = assessment.evidence.matched_rule_ids.length
+    ? assessment.evidence.matched_rule_ids.join(", ")
+    : assessment.evidence.matched_rule_id;
+  const missing = assessment.evidence.missing_fields.length
+    ? `；缺失字段：${assessment.evidence.missing_fields.join(", ")}`
+    : "";
+
+  if (ruleIds) {
+    return `${ruleIds}；风险等级：${assessment.risk_level || "未分层"}；依据：${assessment.evidence.rationale}${missing}`;
+  }
+
+  if (assessment.evidence.insufficiency_rule_id) {
+    return `${assessment.evidence.insufficiency_rule_id}；未生成风险等级；原因：${assessment.evidence.rationale}${missing}`;
+  }
+
+  return `未命中明确规则；依据：${assessment.evidence.rationale || "无"}`;
 }

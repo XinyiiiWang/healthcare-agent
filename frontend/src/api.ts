@@ -30,6 +30,7 @@ export type Assessment = {
   };
   perception: Record<string, unknown>;
   patient_context: Record<string, unknown>;
+  contact_request_status: string | null;
 };
 
 export type HistoryItem = {
@@ -76,13 +77,13 @@ export async function fetchHistory(): Promise<HistoryItem[]> {
   return body.items;
 }
 
-export async function contactTeam(assessmentId: number, reason: string): Promise<void> {
+export async function contactTeam(assessmentId: number, reason: string): Promise<{ id: number; assessment_id: number; status: string }> {
   const response = await fetch(`/api/assessments/${assessmentId}/contact-requests`, {
     method: "POST",
     headers: jsonHeaders,
     body: JSON.stringify({ reason })
   });
-  await readJson(response);
+  return readJson(response);
 }
 
 export async function closeAssessment(assessmentId: number): Promise<void> {

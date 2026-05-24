@@ -60,5 +60,8 @@ def test_history_contact_and_close(tmp_path):
     contact = client.post(f"/api/assessments/{created['assessment_id']}/contact-requests", json={"reason": "I want the team to review this"}).json()
     assert contact["status"] == "created"
 
+    detail_after_contact = client.get(f"/api/assessments/{created['assessment_id']}").json()
+    assert detail_after_contact["contact_request_status"] == "created"
+
     closed = client.post(f"/api/assessments/{created['assessment_id']}/close").json()
     assert closed["status"] == "closed"

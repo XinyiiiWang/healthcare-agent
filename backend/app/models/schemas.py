@@ -63,6 +63,7 @@ class AssessmentResponse(BaseModel):
     audit: AuditResponse
     perception: dict[str, Any] = Field(default_factory=dict)
     patient_context: dict[str, Any] = Field(default_factory=dict)
+    contact_request_status: str | None = None
 
 
 class AssessmentHistoryItem(BaseModel):
