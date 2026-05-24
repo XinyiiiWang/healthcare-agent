@@ -3,6 +3,11 @@ ASSESSMENT_SUBMITTED = "assessment_submitted"
 RESULT_VIEWED = "result_viewed"
 CONTACT_TEAM_CLICKED = "contact_team_clicked"
 ASSESSMENT_CLOSED = "assessment_closed"
+REACT_RUN_STARTED = "react_run_started"
+REACT_TOOL_EXECUTED = "react_tool_executed"
+REACT_ACTION_INVALID = "react_action_invalid"
+REACT_FALLBACK_USED = "react_fallback_used"
+REACT_RUN_FINISHED = "react_run_finished"
 
 
 REQUIRED_EVENTS = {
@@ -11,4 +16,9 @@ REQUIRED_EVENTS = {
     RESULT_VIEWED,
     CONTACT_TEAM_CLICKED,
     ASSESSMENT_CLOSED,
+    REACT_RUN_STARTED,
+    REACT_TOOL_EXECUTED,
+    REACT_ACTION_INVALID,
+    REACT_FALLBACK_USED,
+    REACT_RUN_FINISHED,
 }

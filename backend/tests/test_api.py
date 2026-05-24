@@ -23,6 +23,7 @@ def test_submit_assessment_high_risk(tmp_path):
     assert body["evidence"]["matched_rule_id"] == "HIGH_FEVER_AFTER_CHEMO"
     assert body["audit"]["generated_at"]
     assert body["audit"]["rule_version"] == "2026-05-23"
+    assert body["audit"]["agent_version"] == "0.2.0"
 
 
 def test_clarification_then_insufficient_information(tmp_path):

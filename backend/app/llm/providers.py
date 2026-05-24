@@ -20,6 +20,15 @@ class LLMProvider(Protocol):
     name: str
     model: str
 
+    def select_action(
+        self,
+        prompt: str,
+        state: dict[str, Any],
+        steps: list[dict[str, Any]],
+        repair_error: str | None = None,
+    ) -> str:
+        ...
+
     def perceive(self, text: str, patient_context: dict[str, Any]) -> dict[str, Any]:
         ...
 
@@ -30,6 +39,57 @@ class LLMProvider(Protocol):
 class MockProvider:
     name = "mock"
     model = "mock-model"
+
+    def select_action(
+        self,
+        prompt: str,
+        state: dict[str, Any],
+        steps: list[dict[str, Any]],
+        repair_error: str | None = None,
+    ) -> str:
+        if not state.get("patient_context"):
+            action = {
+                "rationale": "Load patient context before extracting perception.",
+                "action": "load_patient_context",
+                "action_input": {"include_recent_assessments": True},
+            }
+        elif not state.get("perception"):
+            action = {
+                "rationale": "Extract structured perception from the patient text.",
+                "action": "extract_perception",
+                "action_input": {"focus": ["symptoms", "temperature", "red_flags", "missing_fields", "history_events"]},
+            }
+        elif not state.get("assessment_persisted"):
+            action = {
+                "rationale": "Persist the assessment before saving result evidence.",
+                "action": "persist_assessment",
+                "action_input": {"reason": "Perception is ready."},
+            }
+        elif not state.get("rule_result"):
+            action = {
+                "rationale": "Run deterministic rules before advice generation.",
+                "action": "evaluate_rules",
+                "action_input": {"include_clarification_options": True},
+            }
+        elif not state.get("advice_text"):
+            action = {
+                "rationale": "Generate patient-facing advice from the rule result.",
+                "action": "generate_advice",
+                "action_input": {"language": state.get("language") or "zh", "tone": "concise_patient_facing"},
+            }
+        elif not state.get("result_persisted"):
+            action = {
+                "rationale": "Persist final advice and evidence.",
+                "action": "persist_result",
+                "action_input": {"reason": "Rule result and advice are ready."},
+            }
+        else:
+            action = {
+                "rationale": "All required steps are complete.",
+                "action": "finish",
+                "action_input": {"summary": "Assessment completed after deterministic rule evaluation and result persistence."},
+            }
+        return json.dumps(action, ensure_ascii=False)
 
     def perceive(self, text: str, patient_context: dict[str, Any]) -> dict[str, Any]:
         normalized = text.lower()
@@ -80,6 +140,35 @@ class OpenAIProvider(MockProvider):
 
     def __init__(self) -> None:
         self.model = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
+
+    def select_action(
+        self,
+        prompt: str,
+        state: dict[str, Any],
+        steps: list[dict[str, Any]],
+        repair_error: str | None = None,
+    ) -> str:
+        api_key = os.getenv("OPENAI_API_KEY")
+        if not api_key:
+            return super().select_action(prompt, state, steps, repair_error)
+        try:
+            payload = {
+                "model": self.model,
+                "input": prompt,
+                "instructions": "Return only valid JSON for the next ReAct tool action. Do not include hidden reasoning.",
+                "temperature": 0,
+                "max_output_tokens": 500,
+            }
+            with httpx.Client(timeout=30) as client:
+                response = client.post(
+                    "https://api.openai.com/v1/responses",
+                    headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                    json=payload,
+                )
+                response.raise_for_status()
+            return _openai_text(response.json()) or super().select_action(prompt, state, steps, repair_error)
+        except Exception:
+            return super().select_action(prompt, state, steps, repair_error)
 
     def perceive(self, text: str, patient_context: dict[str, Any]) -> dict[str, Any]:
         api_key = os.getenv("OPENAI_API_KEY")
@@ -134,6 +223,26 @@ class AnthropicProvider(MockProvider):
 
     def __init__(self) -> None:
         self.model = os.getenv("ANTHROPIC_MODEL", "claude-3-5-haiku-latest")
+
+    def select_action(
+        self,
+        prompt: str,
+        state: dict[str, Any],
+        steps: list[dict[str, Any]],
+        repair_error: str | None = None,
+    ) -> str:
+        api_key = os.getenv("ANTHROPIC_API_KEY")
+        if not api_key:
+            return super().select_action(prompt, state, steps, repair_error)
+        try:
+            return self._message(
+                system="Return only valid JSON for the next ReAct tool action. Do not include hidden reasoning.",
+                user=prompt,
+                max_tokens=500,
+                temperature=0,
+            ) or super().select_action(prompt, state, steps, repair_error)
+        except Exception:
+            return super().select_action(prompt, state, steps, repair_error)
 
     def perceive(self, text: str, patient_context: dict[str, Any]) -> dict[str, Any]:
         api_key = os.getenv("ANTHROPIC_API_KEY")

@@ -5,6 +5,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from backend.app.agent.runtime import AGENT_VERSION, PROMPT_VERSION, ReActRuntime
 from backend.app.llm.providers import get_provider
 from backend.app.models.schemas import (
     AssessmentCreate,
@@ -20,8 +21,6 @@ from backend.app.rules.rules import RULE_SOURCE, RULE_VERSION, RuleResult, evalu
 from backend.app.storage.repositories import AssessmentRepository
 
 
-AGENT_VERSION = "0.1.0"
-PROMPT_VERSION = "0.1.0"
 SAFETY_DISCLAIMER = "本结果仅用于副作用分诊辅助，不能替代专业医疗诊断；如症状严重或不确定，请联系医疗团队或线下就医。"
 
 
@@ -31,20 +30,14 @@ class AssessmentService:
 
     def submit_assessment(self, request: AssessmentCreate) -> AssessmentResponse:
         self.repo.add_event(None, events.ASSESSMENT_STARTED, {"patient_id": request.patient_id, "provider": request.provider})
-        provider = get_provider(request.provider)
-        patient_context = self._patient_context(request.patient_id, request.text)
-        perception = provider.perceive(request.text, patient_context)
-        history_events = perception.get("history_events", [])
-        assessment = self.repo.create_assessment(request, perception, patient_context, history_events)
+        runtime = ReActRuntime(self.repo, get_provider)
+        result = runtime.run(request)
         self.repo.add_event(
-            assessment.id,
+            result.assessment_id,
             events.ASSESSMENT_SUBMITTED,
             {"patient_id": request.patient_id, "provider": request.provider, "text_length": len(request.text)},
         )
-        rule_result = evaluate_rules(request.text, perception, patient_context)
-        advice_text = provider.generate_advice(request.text, rule_result, patient_context)
-        self._persist_result(assessment.id, rule_result, advice_text, provider.name, provider.model)
-        return self.get_assessment(assessment.id, record_view=False)
+        return self.get_assessment(result.assessment_id, record_view=False)
 
     def submit_clarification(self, assessment_id: int, request: ClarificationCreate) -> AssessmentResponse:
         existing = self.repo.get_assessment(assessment_id)
