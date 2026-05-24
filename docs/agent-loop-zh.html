@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Healthcare Agent 感知-决策-执行-学习闭环</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #020617;
+      --panel: #0f172a;
+      --panel-strong: #111827;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --line: #1e293b;
+      --line-strong: #334155;
+      --cyan: #22d3ee;
+      --emerald: #34d399;
+      --violet: #a78bfa;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --blue: #60a5fa;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        linear-gradient(rgba(15, 23, 42, 0.28) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(15, 23, 42, 0.28) 1px, transparent 1px),
+        var(--bg);
+      background-size: 24px 24px;
+      color: var(--text);
+      font-family: "JetBrains Mono", monospace;
+      padding: 32px;
+    }
+
+    .container {
+      width: min(1180px, 100%);
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 20px;
+    }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .pulse {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.65);
+      animation: pulse 2s infinite;
+      flex: 0 0 auto;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.65); }
+      70% { box-shadow: 0 0 0 12px rgba(52, 211, 153, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 26px;
+      line-height: 1.25;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 0;
+      max-width: 840px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.8;
+    }
+
+    .toolbar {
+      position: relative;
+      display: flex;
+      justify-content: flex-end;
+      flex: 0 0 auto;
+    }
+
+    .toolbar-toggle,
+    .toolbar-actions button {
+      font-family: inherit;
+      color: var(--text);
+      border: 1px solid var(--line-strong);
+      background: rgba(15, 23, 42, 0.9);
+      cursor: pointer;
+    }
+
+    .toolbar-toggle {
+      width: 36px;
+      height: 34px;
+      border-radius: 6px;
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .toolbar-actions {
+      position: absolute;
+      top: 42px;
+      right: 0;
+      display: none;
+      gap: 8px;
+      padding: 8px;
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      background: rgba(2, 6, 23, 0.96);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.35);
+      z-index: 5;
+    }
+
+    .toolbar.open .toolbar-actions {
+      display: flex;
+    }
+
+    .toolbar-actions button {
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .hero {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.78);
+      padding: 22px;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.34);
+      margin-bottom: 18px;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .summary {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(2, 6, 23, 0.5);
+      padding: 18px;
+    }
+
+    .summary h2,
+    .section-title {
+      margin: 0 0 12px;
+      font-size: 16px;
+      letter-spacing: 0;
+    }
+
+    .summary p {
+      margin: 0;
+      color: #cbd5e1;
+      font-size: 13px;
+      line-height: 1.9;
+    }
+
+    .stack {
+      display: grid;
+      gap: 10px;
+    }
+
+    .tech-line {
+      display: grid;
+      grid-template-columns: 112px 1fr;
+      gap: 12px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(17, 24, 39, 0.72);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .tech-line strong {
+      color: var(--text);
+      font-size: 12px;
+    }
+
+    .tech-line span {
+      color: var(--muted);
+    }
+
+    .loop {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .phase {
+      min-height: 320px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.82);
+      padding: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .phase::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 3px;
+      background: var(--accent);
+    }
+
+    .phase-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .index {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      border: 1px solid color-mix(in srgb, var(--accent) 72%, white 8%);
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 12px;
+      flex: 0 0 auto;
+    }
+
+    .phase h2 {
+      margin: 0;
+      font-size: 15px;
+      letter-spacing: 0;
+    }
+
+    .phase p {
+      margin: 0 0 14px;
+      color: #cbd5e1;
+      font-size: 12px;
+      line-height: 1.8;
+    }
+
+    .phase ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 8px;
+    }
+
+    .phase li {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.65;
+      padding-left: 14px;
+      position: relative;
+    }
+
+    .phase li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 8px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    code {
+      color: #e0f2fe;
+      background: rgba(14, 165, 233, 0.11);
+      border: 1px solid rgba(14, 165, 233, 0.2);
+      border-radius: 4px;
+      padding: 1px 4px;
+      font-family: inherit;
+      font-size: 0.92em;
+    }
+
+    .flow {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: rgba(2, 6, 23, 0.58);
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+
+    .flow-row {
+      display: grid;
+      grid-template-columns: repeat(7, auto);
+      gap: 10px;
+      align-items: center;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .flow-node {
+      min-width: 128px;
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.9);
+      padding: 12px;
+      text-align: center;
+      font-size: 11px;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+
+    .arrow {
+      color: var(--muted);
+      font-size: 16px;
+    }
+
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    .note {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.82);
+      padding: 16px;
+    }
+
+    .note h3 {
+      margin: 0 0 10px;
+      font-size: 13px;
+    }
+
+    .note p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.75;
+    }
+
+    .cyan { --accent: var(--cyan); }
+    .emerald { --accent: var(--emerald); }
+    .violet { --accent: var(--violet); }
+    .amber { --accent: var(--amber); }
+
+    footer {
+      margin-top: 18px;
+      text-align: center;
+      color: #64748b;
+      font-size: 11px;
+    }
+
+    @media (max-width: 1020px) {
+      .hero-grid,
+      .loop,
+      .bottom-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .phase {
+        min-height: auto;
+      }
+    }
+
+    @media (max-width: 680px) {
+      body {
+        padding: 18px;
+      }
+
+      header {
+        flex-direction: column;
+      }
+
+      h1 {
+        font-size: 21px;
+      }
+
+      .tech-line {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media print {
+      body {
+        background: var(--bg);
+        padding: 14px;
+      }
+
+      .toolbar {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container" id="report-container">
+    <header>
+      <div>
+        <div class="title-row">
+          <span class="pulse"></span>
+          <h1>Healthcare Agent 的“感知-决策-执行-学习”闭环</h1>
+        </div>
+        <p class="subtitle">
+          这个智能体不是让大模型直接给医疗结论，而是把大模型、规则引擎、工具调用、数据库审计和离线评测串在一起。大模型负责理解和表达，风险边界由确定性规则兜住，所有结果都能追溯。
+        </p>
+      </div>
+      <div class="toolbar" id="toolbar">
+        <button class="toolbar-toggle" aria-label="打开导出工具" onclick="toggleToolbar()">⋯</button>
+        <div class="toolbar-actions">
+          <button onclick="window.print()">打印</button>
+          <button onclick="exportPng()">导出 PNG</button>
+          <button onclick="exportPdf()">导出 PDF</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-grid">
+          <div class="summary">
+            <h2>一句话理解</h2>
+            <p>
+              用户先用自然语言描述副作用，系统把这段话拆成症状、体温、红旗信号和缺失信息；然后 ReAct Runtime 决定下一步该调用哪个工具；真正的风险判断交给规则引擎；最后把结果、证据、版本号和用户行为都记下来，后面用评测集持续检查有没有危险降级。
+            </p>
+          </div>
+          <div class="stack" aria-label="技术选型概览">
+            <div class="tech-line">
+              <strong>前端入口</strong>
+              <span>Vite + React，提供双语分诊、历史记录、澄清问题和联系医疗团队入口。</span>
+            </div>
+            <div class="tech-line">
+              <strong>后端服务</strong>
+              <span>FastAPI + SQLAlchemy，API 层调用 <code>AssessmentService</code> 完成一次分诊。</span>
+            </div>
+            <div class="tech-line">
+              <strong>智能体运行</strong>
+              <span><code>ReActRuntime</code> 负责动作选择、工具执行、非法动作修复和 fallback。</span>
+            </div>
+            <div class="tech-line">
+              <strong>模型适配</strong>
+              <span>默认 <code>mock</code> provider；可切换 OpenAI <code>gpt-4.1-mini</code> 或 Anthropic <code>claude-3-5-haiku-latest</code>。</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="loop" aria-label="闭环四阶段">
+        <article class="phase cyan">
+          <div class="phase-head">
+            <span class="index">01</span>
+            <h2>感知：先把话听懂</h2>
+          </div>
+          <p>
+            用户说的是一段很自然的话，系统不会直接拿它去判风险，而是先抽成结构化信息。
+          </p>
+          <ul>
+            <li><code>extract_perception</code> 调用 provider 的 <code>perceive()</code>。</li>
+            <li>抽取症状、体温、严重程度、红旗信号、缺失字段和语言。</li>
+            <li>文本里提到“化疗”时，会推断近期治疗上下文。</li>
+            <li>默认 mock provider 保证本地可跑；有 API Key 时可以接 OpenAI 或 Anthropic。</li>
+          </ul>
+        </article>
+
+        <article class="phase emerald">
+          <div class="phase-head">
+            <span class="index">02</span>
+            <h2>决策：模型选流程，规则定边界</h2>
+          </div>
+          <p>
+            大模型可以帮忙决定下一步工具动作，但不能自己改风险等级，这一点是核心安全设计。
+          </p>
+          <ul>
+            <li><code>select_action()</code> 返回下一步 ReAct 工具动作。</li>
+            <li><code>parse_action()</code> 校验 JSON、动作名和输入字段。</li>
+            <li>禁止 provider 填写 <code>risk_level</code>、<code>status</code> 等临床权威字段。</li>
+            <li><code>evaluate_rules()</code> 根据确定性规则给出高、中、低风险或需要澄清。</li>
+          </ul>
+        </article>
+
+        <article class="phase violet">
+          <div class="phase-head">
+            <span class="index">03</span>
+            <h2>执行：按工具链把事情做完</h2>
+          </div>
+          <p>
+            Runtime 像一个调度器，把一次分诊拆成可控的小动作，每一步都有输入校验和状态记录。
+          </p>
+          <ul>
+            <li>加载患者上下文：<code>load_patient_context</code>。</li>
+            <li>保存初始评估和病史快照：<code>persist_assessment</code>。</li>
+            <li>生成患者能看懂的建议：<code>generate_advice</code>。</li>
+            <li>保存最终建议、证据、版本号：<code>persist_result</code>。</li>
+            <li>如果模型动作失效，会修复一次；仍失败就走固定 fallback 流程。</li>
+          </ul>
+        </article>
+
+        <article class="phase amber">
+          <div class="phase-head">
+            <span class="index">04</span>
+            <h2>学习：不是在线训练，而是持续改进</h2>
+          </div>
+          <p>
+            这里的学习更偏工程闭环：每次运行留下证据，后面用评测和审计来改规则、prompt 和模型配置。
+          </p>
+          <ul>
+            <li>数据库记录评估、建议、证据、病史快照和联系团队请求。</li>
+            <li>事件日志记录查看结果、点击联系团队、关闭评估和 ReAct 工具执行。</li>
+            <li>审计字段记录 <code>agent_version</code>、<code>prompt_version</code>、<code>rule_version</code>、provider 和 model。</li>
+            <li>离线 eval 检查是否命中预期规则、是否缺审计字段、是否出现危险降级。</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="flow" aria-label="工具执行流">
+        <h2 class="section-title">一次分诊大概怎么跑</h2>
+        <div class="flow-row">
+          <div class="flow-node">用户输入<br>副作用描述</div>
+          <div class="arrow">→</div>
+          <div class="flow-node">加载患者上下文<br><code>load_patient_context</code></div>
+          <div class="arrow">→</div>
+          <div class="flow-node">抽取结构化感知<br><code>extract_perception</code></div>
+          <div class="arrow">→</div>
+          <div class="flow-node">保存初始评估<br><code>persist_assessment</code></div>
+        </div>
+        <div class="flow-row" style="margin-top: 10px;">
+          <div class="flow-node">规则分诊<br><code>evaluate_rules</code></div>
+          <div class="arrow">→</div>
+          <div class="flow-node">生成患者建议<br><code>generate_advice</code></div>
+          <div class="arrow">→</div>
+          <div class="flow-node">保存证据和结果<br><code>persist_result</code></div>
+          <div class="arrow">→</div>
+          <div class="flow-node">结束本轮运行<br><code>finish</code></div>
+        </div>
+      </section>
+
+      <section class="bottom-grid" aria-label="关键设计说明">
+        <div class="note">
+          <h3>为什么不让 LLM 直接判风险</h3>
+          <p>
+            医疗分诊里最怕的是“说得很像对，但风险边界不稳定”。所以项目把风险等级、状态、规则命中和是否建议联系团队这些字段交给规则引擎，大模型只负责理解文本、选择动作和把建议写得更像人话。
+          </p>
+        </div>
+        <div class="note">
+          <h3>安全兜底怎么做</h3>
+          <p>
+            信息不足不会被当成低风险；红旗症状会直接触发紧急建议；provider 输出动作如果不合法，会先修复一次，修复不了就按固定顺序执行 fallback，保证核心流程还能跑完。
+          </p>
+        </div>
+        <div class="note">
+          <h3>后续怎么变得更好</h3>
+          <p>
+            每次结果都带证据和版本，评测脚本会检查规则命中、危险降级和审计字段。后续要优化时，可以基于这些记录调整规则、prompt、eval case 或 provider，而不是凭感觉改。
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      Healthcare Agent Prototype · Agent Loop Overview · docs/agent-loop-zh.html
+    </footer>
+  </div>
+
+  <script>
+    function toggleToolbar() {
+      document.getElementById("toolbar").classList.toggle("open");
+    }
+
+    async function exportPng() {
+      const target = document.getElementById("report-container");
+      const canvas = await html2canvas(target, {
+        backgroundColor: "#020617",
+        scale: 2,
+        useCORS: true
+      });
+      const link = document.createElement("a");
+      link.download = "healthcare-agent-loop-zh.png";
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    }
+
+    async function exportPdf() {
+      const target = document.getElementById("report-container");
+      const canvas = await html2canvas(target, {
+        backgroundColor: "#020617",
+        scale: 2,
+        useCORS: true
+      });
+      const imgData = canvas.toDataURL("image/png");
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF("p", "mm", "a4");
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const ratio = Math.min(pageWidth / canvas.width, pageHeight / canvas.height);
+      const imgWidth = canvas.width * ratio;
+      const imgHeight = canvas.height * ratio;
+      const x = (pageWidth - imgWidth) / 2;
+      pdf.addImage(imgData, "PNG", x, 0, imgWidth, imgHeight);
+      pdf.save("healthcare-agent-loop-zh.pdf");
+    }
+  </script>
+</body>
+</html>

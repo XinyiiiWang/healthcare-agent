@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>医疗智能体系统架构图</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" integrity="sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #020617;
+      --panel: #0f172a;
+      --panel-2: #111827;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --line: #334155;
+      --cyan: #22d3ee;
+      --emerald: #34d399;
+      --violet: #a78bfa;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --orange: #fb923c;
+      --slate: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "JetBrains Mono", monospace;
+      padding: 32px;
+    }
+
+    .container {
+      width: min(1220px, 100%);
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 18px;
+    }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .pulse {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.65);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.65); }
+      70% { box-shadow: 0 0 0 12px rgba(52, 211, 153, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 26px;
+      line-height: 1.2;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.7;
+      max-width: 860px;
+    }
+
+    .toolbar {
+      position: relative;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .toolbar-toggle,
+    .toolbar-actions button {
+      font-family: inherit;
+      color: var(--text);
+      border: 1px solid var(--line);
+      background: rgba(15, 23, 42, 0.9);
+      cursor: pointer;
+    }
+
+    .toolbar-toggle {
+      width: 36px;
+      height: 34px;
+      border-radius: 6px;
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .toolbar-actions {
+      position: absolute;
+      top: 42px;
+      right: 0;
+      display: none;
+      gap: 8px;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(2, 6, 23, 0.96);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.35);
+      z-index: 5;
+    }
+
+    .toolbar.open .toolbar-actions {
+      display: flex;
+    }
+
+    .toolbar-actions button {
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .diagram-card {
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      background: #020617;
+      overflow: hidden;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.34);
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 18px;
+    }
+
+    .card {
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.82);
+      padding: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .card-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .card-dot.cyan { background: var(--cyan); }
+    .card-dot.rose { background: var(--rose); }
+    .card-dot.violet { background: var(--violet); }
+
+    h3 {
+      margin: 0;
+      font-size: 13px;
+    }
+
+    ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.8;
+    }
+
+    footer {
+      margin-top: 16px;
+      color: #64748b;
+      font-size: 10px;
+      text-align: center;
+    }
+
+    @media (max-width: 840px) {
+      body {
+        padding: 18px;
+      }
+
+      header {
+        flex-direction: column;
+      }
+
+      .cards {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media print {
+      .toolbar {
+        display: none !important;
+      }
+
+      body {
+        padding: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container" id="report-container">
+    <header>
+      <div>
+        <div class="title-row">
+          <span class="pulse"></span>
+          <h1>医疗智能体系统架构图</h1>
+        </div>
+        <p class="subtitle">
+          乳腺癌副作用分诊原型的系统架构：客户端运行时、FastAPI 后端、智能体核心、后端存储和评测边界。
+        </p>
+      </div>
+      <div class="toolbar" id="toolbar">
+        <button class="toolbar-toggle" type="button" aria-label="Export menu" onclick="toggleToolbar()">⋯</button>
+        <div class="toolbar-actions">
+          <button type="button" onclick="copyAsImage()">📋 复制</button>
+          <button type="button" onclick="downloadPNG()">🖼️ PNG</button>
+          <button type="button" onclick="downloadPDF()">📄 PDF</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="diagram-card">
+      <svg viewBox="0 0 1180 760" role="img" aria-label="Healthcare agent system architecture diagram">
+        <defs>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+          </pattern>
+          <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" fill="#64748b" />
+          </marker>
+          <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="2" result="coloredBlur"/>
+            <feMerge>
+              <feMergeNode in="coloredBlur"/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+        </defs>
+
+        <rect width="1180" height="760" fill="#020617"/>
+        <rect width="1180" height="760" fill="url(#grid)" opacity="0.72"/>
+
+        <!-- Architecture dependencies are drawn first so components mask them. -->
+        <path d="M 205 220 L 340 220" fill="none" stroke="#64748b" stroke-width="1.7" marker-end="url(#arrowhead)"/>
+        <path d="M 500 220 L 625 220" fill="none" stroke="#64748b" stroke-width="1.7" marker-end="url(#arrowhead)"/>
+        <path d="M 705 265 L 705 300 L 652 300 L 652 335" fill="none" stroke="#64748b" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+        <path d="M 697 362 L 720 362" fill="none" stroke="#64748b" stroke-width="1.2" marker-end="url(#arrowhead)"/>
+        <path d="M 765 390 L 765 485" fill="none" stroke="#fb7185" stroke-width="1.4" stroke-dasharray="5,5" marker-end="url(#arrowhead)"/>
+        <path d="M 705 548 L 705 600" fill="none" stroke="#a78bfa" stroke-width="1.4" marker-end="url(#arrowhead)"/>
+        <path d="M 760 632 L 930 632 L 930 596 L 950 596" fill="none" stroke="#64748b" stroke-width="1.4" stroke-dasharray="5,5" marker-end="url(#arrowhead)"/>
+
+        <!-- Runtime boundaries -->
+        <rect x="60" y="105" width="185" height="250" rx="12" fill="rgba(8, 51, 68, 0.12)" stroke="#22d3ee" stroke-width="1.4" stroke-dasharray="8,4"/>
+        <text x="80" y="131" fill="#22d3ee" font-size="10" font-weight="700">客户端运行时</text>
+
+        <rect x="310" y="105" width="570" height="560" rx="12" fill="rgba(6, 78, 59, 0.1)" stroke="#34d399" stroke-width="1.4" stroke-dasharray="8,4"/>
+        <text x="330" y="131" fill="#34d399" font-size="10" font-weight="700">FastAPI 后端</text>
+
+        <rect x="550" y="145" width="305" height="275" rx="10" fill="rgba(136, 19, 55, 0.12)" stroke="#fb7185" stroke-width="1.2" stroke-dasharray="5,5"/>
+        <text x="568" y="168" fill="#fb7185" font-size="9" font-weight="700">智能体核心</text>
+
+        <rect x="550" y="455" width="305" height="105" rx="10" fill="rgba(136, 19, 55, 0.08)" stroke="#fb7185" stroke-width="1.2" stroke-dasharray="5,5"/>
+        <text x="568" y="478" fill="#fb7185" font-size="9" font-weight="700">规则引擎</text>
+
+        <rect x="550" y="585" width="305" height="65" rx="10" fill="rgba(76, 29, 149, 0.1)" stroke="#a78bfa" stroke-width="1.2" stroke-dasharray="5,5"/>
+        <text x="568" y="606" fill="#a78bfa" font-size="9" font-weight="700">存储 / 持久化</text>
+
+        <rect x="930" y="520" width="170" height="130" rx="12" fill="rgba(30, 41, 59, 0.16)" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="8,4"/>
+        <text x="950" y="543" fill="#94a3b8" font-size="10" font-weight="700">评测</text>
+
+        <!-- Client -->
+        <rect x="95" y="175" width="110" height="90" rx="6" fill="#0f172a"/>
+        <rect x="95" y="175" width="110" height="90" rx="6" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="150" y="204" fill="#ffffff" font-size="12" font-weight="700" text-anchor="middle">React 界面</text>
+        <text x="150" y="224" fill="#94a3b8" font-size="9" text-anchor="middle">Vite 应用</text>
+        <text x="150" y="240" fill="#94a3b8" font-size="9" text-anchor="middle">评估工作台</text>
+
+        <!-- Backend -->
+        <rect x="340" y="175" width="160" height="90" rx="6" fill="#0f172a"/>
+        <rect x="340" y="175" width="160" height="90" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="420" y="204" fill="#ffffff" font-size="12" font-weight="700" text-anchor="middle">API 路由</text>
+        <text x="420" y="224" fill="#94a3b8" font-size="9" text-anchor="middle">FastAPI 路由</text>
+        <text x="420" y="240" fill="#94a3b8" font-size="9" text-anchor="middle">Pydantic 模型</text>
+
+        <rect x="625" y="175" width="160" height="90" rx="6" fill="#0f172a"/>
+        <rect x="625" y="175" width="160" height="90" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="705" y="204" fill="#ffffff" font-size="12" font-weight="700" text-anchor="middle">评估服务</text>
+        <text x="705" y="224" fill="#94a3b8" font-size="9" text-anchor="middle">应用门面</text>
+        <text x="705" y="240" fill="#94a3b8" font-size="9" text-anchor="middle">响应组装</text>
+
+        <rect x="607" y="335" width="90" height="55" rx="6" fill="#0f172a"/>
+        <rect x="607" y="335" width="90" height="55" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.2"/>
+        <text x="652" y="358" fill="#ffffff" font-size="10" font-weight="700" text-anchor="middle">ReAct</text>
+        <text x="652" y="374" fill="#94a3b8" font-size="8" text-anchor="middle">运行时</text>
+
+        <rect x="720" y="335" width="90" height="55" rx="6" fill="#0f172a"/>
+        <rect x="720" y="335" width="90" height="55" rx="6" fill="rgba(251, 146, 60, 0.3)" stroke="#fb923c" stroke-width="1.2"/>
+        <text x="765" y="358" fill="#ffffff" font-size="10" font-weight="700" text-anchor="middle">工具</text>
+        <text x="765" y="374" fill="#94a3b8" font-size="8" text-anchor="middle">注册表</text>
+
+        <!-- Safety and response inside backend -->
+        <rect x="610" y="485" width="190" height="63" rx="6" fill="#0f172a"/>
+        <rect x="610" y="485" width="190" height="63" rx="6" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1.5"/>
+        <text x="705" y="510" fill="#ffffff" font-size="11" font-weight="700" text-anchor="middle">确定性规则</text>
+        <text x="705" y="529" fill="#94a3b8" font-size="9" text-anchor="middle">风险判定权威</text>
+        <text x="705" y="543" fill="#94a3b8" font-size="8" text-anchor="middle">防止不安全降级</text>
+
+        <!-- Data layer -->
+        <rect x="650" y="600" width="110" height="38" rx="6" fill="#0f172a"/>
+        <rect x="650" y="600" width="110" height="38" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="705" y="624" fill="#ffffff" font-size="11" font-weight="700" text-anchor="middle">SQLite</text>
+
+        <rect x="950" y="558" width="130" height="75" rx="6" fill="#0f172a"/>
+        <rect x="950" y="558" width="130" height="75" rx="6" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="1015" y="585" fill="#ffffff" font-size="12" font-weight="700" text-anchor="middle">评测框架</text>
+        <text x="1015" y="604" fill="#94a3b8" font-size="9" text-anchor="middle">JSONL 用例</text>
+        <text x="1015" y="620" fill="#94a3b8" font-size="9" text-anchor="middle">临时 SQLite</text>
+
+        <!-- Legend outside all boundaries -->
+        <g transform="translate(330 700)">
+          <rect x="0" y="0" width="30" height="14" rx="3" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1"/>
+          <text x="38" y="11" fill="#94a3b8" font-size="8">前端</text>
+          <rect x="118" y="0" width="30" height="14" rx="3" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1"/>
+          <text x="156" y="11" fill="#94a3b8" font-size="8">后端</text>
+          <rect x="230" y="0" width="30" height="14" rx="3" fill="rgba(136, 19, 55, 0.4)" stroke="#fb7185" stroke-width="1"/>
+          <text x="268" y="11" fill="#94a3b8" font-size="8">安全</text>
+          <rect x="334" y="0" width="30" height="14" rx="3" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1"/>
+          <text x="372" y="11" fill="#94a3b8" font-size="8">存储</text>
+          <rect x="442" y="0" width="30" height="14" rx="3" fill="rgba(30, 41, 59, 0.5)" stroke="#94a3b8" stroke-width="1"/>
+          <text x="480" y="11" fill="#94a3b8" font-size="8">评测</text>
+        </g>
+      </svg>
+    </section>
+
+    <section class="cards">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot cyan"></div>
+          <h3>运行边界</h3>
+        </div>
+        <ul>
+          <li>• 客户端运行时是 React/Vite 评估工作台。</li>
+          <li>• FastAPI 后端负责路由、校验和应用编排。</li>
+          <li>• 智能体核心、存储和持久化都位于后端边界内。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot rose"></div>
+          <h3>安全模型</h3>
+        </div>
+        <ul>
+          <li>• ReAct 运行时和工具注册表协调智能体行为。</li>
+          <li>• 确定性规则负责风险等级和紧急建议的最终判定。</li>
+          <li>• 规则引擎独立于智能体核心和存储边界。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot violet"></div>
+          <h3>数据与评测</h3>
+        </div>
+        <ul>
+          <li>• 存储 / 持久化边界包含 SQLite 数据库。</li>
+          <li>• SQLite 保存评估、证据、事件、历史和联系请求。</li>
+          <li>• 评测框架独立位于评测边界内。</li>
+        </ul>
+      </div>
+    </section>
+
+    <footer>
+      根据仓库结构生成 · 2026-05-24 · 边界：客户端、后端、智能体核心、存储/持久化、评测
+    </footer>
+  </div>
+
+  <script>
+    function toggleToolbar() {
+      document.getElementById("toolbar").classList.toggle("open");
+    }
+
+    async function captureCanvas() {
+      const toolbar = document.querySelector(".toolbar");
+      toolbar.classList.remove("open");
+      const target = document.getElementById("report-container");
+      const rect = target.getBoundingClientRect();
+      const padding = 32;
+      return html2canvas(document.body, {
+        x: rect.left + window.scrollX - padding,
+        y: rect.top + window.scrollY - padding,
+        width: rect.width + padding * 2,
+        height: rect.height + padding * 2,
+        scale: 2,
+        backgroundColor: "#020617",
+        ignoreElements: (element) => element.classList && element.classList.contains("toolbar")
+      });
+    }
+
+    async function copyAsImage() {
+      const canvas = await captureCanvas();
+      canvas.toBlob(async (blob) => {
+        if (!blob) return;
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      }, "image/png");
+    }
+
+    async function downloadPNG() {
+      const canvas = await captureCanvas();
+      const link = document.createElement("a");
+      link.download = "healthcare-agent-system-architecture.png";
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    }
+
+    async function downloadPDF() {
+      const canvas = await captureCanvas();
+      const img = canvas.toDataURL("image/png");
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({
+        orientation: canvas.width >= canvas.height ? "landscape" : "portrait",
+        unit: "px",
+        format: [canvas.width, canvas.height]
+      });
+      pdf.addImage(img, "PNG", 0, 0, canvas.width, canvas.height);
+      pdf.save("healthcare-agent-system-architecture.pdf");
+    }
+  </script>
+</body>
+</html>
