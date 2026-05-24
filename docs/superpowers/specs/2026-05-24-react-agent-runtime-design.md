@@ -1,0 +1,285 @@
+# ReAct Agent Runtime Design
+
+## Goal
+
+Convert the current healthcare assessment service from a linear orchestration flow into a true LLM-driven ReAct pattern.
+
+The current service runs a fixed sequence:
+
+```text
+perceive -> evaluate_rules -> generate_advice -> persist
+```
+
+The new runtime must execute a bounded loop:
+
+```text
+prompt + state -> LLM action JSON -> tool execution -> observation -> next action -> finish
+```
+
+The LLM may choose the next action from a controlled tool registry, but deterministic clinical rules remain the only authority for risk level, status, matched rules, insufficiency rules, and contact-team recommendation.
+
+## Non-Goals
+
+- Do not let the LLM directly assign or downgrade clinical risk.
+- Do not expose arbitrary Python execution as a tool.
+- Do not redesign the frontend.
+- Do not require a new persistence table for full trace storage in the first implementation.
+- Do not remove the deterministic mock path or existing eval harness.
+
+## Architecture
+
+Keep the existing modular backend and add a ReAct runtime inside `backend/app/agent`.
+
+New or changed modules:
+
+- `backend/app/agent/runtime.py`: owns the loop, state, step recording, tool execution, max-iteration handling, stop reasons, and deterministic fallback.
+- `backend/app/agent/tools.py`: defines the tool registry, tool schemas, and tool implementations.
+- `backend/app/agent/policies.py`: builds action-selection prompts and parses strict JSON action responses from the selected provider.
+- `backend/app/agent/service.py`: remains the API-facing service, but delegates assessment orchestration to the runtime.
+- `backend/app/llm/providers.py`: gains an action-selection method or helper that can ask a provider for the next ReAct action.
+
+Existing dependencies remain central:
+
+- `backend/app/rules/rules.py`: deterministic risk evaluation.
+- `backend/app/storage/repositories.py`: assessment, result, history, contact request, and event persistence.
+- `backend/app/llm/providers.py`: perception extraction and advice generation.
+
+## ReAct Loop
+
+Each run starts with the patient input, provider name, and patient id. The runtime builds a state object and repeatedly asks the provider for the next action.
+
+Action output must be valid JSON:
+
+```json
+{
+  "thought": "Need patient context before extracting symptoms.",
+  "action": "load_patient_context",
+  "action_input": {}
+}
+```
+
+The runtime validates the JSON, checks the tool name, validates action input, executes the tool, records the observation, and appends the step to the next prompt.
+
+The loop stops when:
+
+- The provider returns a valid `finish` action after prerequisites are met.
+- The max iteration count is reached.
+- The provider returns malformed JSON.
+- The provider requests an unknown tool.
+- The provider repeats illegal or blocked actions.
+- A tool raises an unrecoverable error.
+
+On invalid control flow, the runtime records the failure and runs deterministic fallback using the current service sequence.
+
+## Runtime State
+
+The runtime state contains:
+
+- `assessment_id`
+- `patient_id`
+- `text`
+- `provider`
+- `patient_context`
+- `perception`
+- `rule_result`
+- `advice_text`
+- `assessment_persisted`
+- `result_persisted`
+- `steps`
+- `final_status`
+- `stop_reason`
+- `fallback_used`
+
+Each step contains:
+
+- `thought`
+- `action`
+- `action_input`
+- `observation`
+- `error`
+
+The state is internal to the backend. API responses keep the existing shape.
+
+## Tool Registry
+
+The initial tool registry is intentionally narrow:
+
+### `load_patient_context`
+
+Loads patient context using the existing context behavior from `AssessmentService`.
+
+Input:
+
+```json
+{}
+```
+
+Output includes patient id, history version, cancer type, and any inferred treatment context.
+
+### `extract_perception`
+
+Calls the selected provider's existing perception method.
+
+Input:
+
+```json
+{}
+```
+
+Requires `patient_context`.
+
+Output is the perception JSON currently stored by the prototype.
+
+### `persist_assessment`
+
+Creates the assessment row and persists raw input, perception, context, and history events.
+
+Input:
+
+```json
+{}
+```
+
+Requires `perception` and `patient_context`.
+
+The runtime must ensure this happens once before result persistence. If the LLM delays this action, the runtime may force it before `persist_result`.
+
+### `evaluate_rules`
+
+Calls the deterministic rule engine.
+
+Input:
+
+```json
+{}
+```
+
+Requires `perception` and `patient_context`.
+
+Output contains rule status, risk level, matched rule ids, insufficiency rule id, rationale, missing fields, clarification questions, recommendation, contact-team recommendation, and next steps.
+
+This tool is the only source of clinical risk classification.
+
+### `generate_advice`
+
+Calls the selected provider's advice generation method.
+
+Input:
+
+```json
+{}
+```
+
+Requires `rule_result` and `patient_context`.
+
+The advice prompt includes the existing constraints:
+
+- Do not diagnose.
+- Do not downgrade the supplied risk.
+- If information is insufficient, state that reliable assessment is not possible and recommend contacting the care team.
+
+### `persist_result`
+
+Persists advice, evidence, provider metadata, and versions.
+
+Input:
+
+```json
+{}
+```
+
+Requires `assessment_id`, `rule_result`, and `advice_text`.
+
+### `finish`
+
+Ends the run.
+
+Input:
+
+```json
+{}
+```
+
+Requires `rule_result` and `result_persisted`.
+
+The runtime rejects finish if the result has not been persisted or if required safety fields are missing.
+
+## Safety Rules
+
+The runtime enforces these rules regardless of provider output:
+
+- The LLM cannot directly set risk level, status, matched rules, insufficiency rules, or contact-team recommendation.
+- `evaluate_rules` must run before `generate_advice`, `persist_result`, or `finish`.
+- `finish` is valid only after `persist_result`.
+- High-risk rule results cannot be downgraded by advice text or finish metadata.
+- Information insufficiency cannot become low risk.
+- Unknown tools, malformed JSON, invalid input, invalid order, and iteration exhaustion trigger fallback.
+- Fallback usage is recorded in the run trace and event log.
+
+## API And Frontend
+
+Keep the existing API response shape and frontend behavior.
+
+The visible change is the audit version:
+
+- `agent_version` becomes `0.2.0`.
+
+The frontend already displays the agent version from the audit response, so no frontend redesign is required.
+
+The ReAct trace remains internal for this implementation. The API does not expose the full step trace.
+
+## Persistence
+
+Do not add a dedicated ReAct trace table in the first implementation.
+
+Record compact trace-related events through the existing event log:
+
+- run started
+- tool executed
+- invalid action
+- fallback used
+- run finished
+
+Detailed in-memory steps are still available during the request for debugging and test assertions.
+
+## Deterministic Fallback
+
+Fallback preserves the current behavior:
+
+```text
+load patient context
+perceive
+persist assessment
+evaluate rules
+generate advice
+persist result
+return assessment response
+```
+
+Fallback is used when provider-driven action selection cannot safely continue. The fallback path must use the same safety boundaries as the current prototype.
+
+## Tests
+
+Add focused tests for the ReAct runtime:
+
+- Valid action sequence executes tools, records observations, and returns the same assessment response shape.
+- Malformed action JSON triggers fallback.
+- Unknown tool triggers fallback.
+- Invalid action order triggers fallback.
+- Max-iteration exhaustion triggers fallback.
+- `finish` before `persist_result` is rejected.
+- Provider attempts to skip `evaluate_rules` cannot produce a final response.
+- Provider advice cannot downgrade high-risk rule output.
+- Insufficient information is not converted into low risk.
+
+Keep existing API, rule, storage, and eval tests passing.
+
+## Acceptance Criteria
+
+- `AssessmentService.submit_assessment()` uses the ReAct runtime for initial assessments.
+- The runtime asks the provider for strict JSON actions and executes tools through a registry.
+- The loop records thoughts, actions, observations, errors, stop reason, and fallback usage.
+- Deterministic rules remain the only source of clinical risk classification.
+- Existing API responses and frontend behavior remain compatible.
+- Existing eval cases pass with the mock provider.
+- ReAct failure cases fall back safely and visibly.
