@@ -52,7 +52,7 @@ Action output must be valid JSON:
 
 ```json
 {
-  "thought": "Need patient context before extracting symptoms.",
+  "rationale": "Need patient context before extracting symptoms.",
   "action": "load_patient_context",
   "action_input": {
     "include_recent_assessments": true
@@ -64,16 +64,18 @@ The runtime validates the JSON, checks the tool name, validates action input, ex
 
 Tool inputs are schema-validated and limited to orchestration choices, extraction focus, presentation preferences, and final summaries. The runtime owns immutable clinical inputs such as patient id, raw patient text, provider, patient context, perception, rule result, and persisted ids. Provider-supplied `action_input` cannot override runtime-owned values or provide clinical authority fields such as `risk_level`, `status`, matched rules, insufficiency rules, or contact-team recommendation.
 
+The provider must return a concise `rationale`, not hidden chain-of-thought. Prompts must not ask the provider to reveal private reasoning, and the runtime must not persist hidden reasoning. The `rationale` field is only a short operational note for trace readability.
+
 The loop stops when:
 
 - The provider returns a valid `finish` action after prerequisites are met.
 - The max iteration count is reached.
-- The provider returns malformed JSON.
+- The provider returns malformed JSON and fails one repair attempt.
 - The provider requests an unknown tool.
 - The provider repeats illegal or blocked actions.
 - A tool raises an unrecoverable error.
 
-On invalid control flow, the runtime records the failure and runs deterministic fallback using the current service sequence.
+When action JSON is malformed or schema-invalid, the runtime records the validation error as an observation and gives the provider one repair attempt. If the repaired action is still invalid, the runtime records the failure and runs deterministic fallback from the current state.
 
 ## Runtime State
 
@@ -96,7 +98,7 @@ The runtime state contains:
 
 Each step contains:
 
-- `thought`
+- `rationale`
 - `action`
 - `action_input`
 - `observation`
@@ -261,7 +263,7 @@ The runtime enforces these rules regardless of provider output:
 - `finish` is valid only after `persist_result`.
 - High-risk rule results cannot be downgraded by advice text or finish metadata.
 - Information insufficiency cannot become low risk.
-- Unknown tools, malformed JSON, invalid input, invalid order, and iteration exhaustion trigger fallback.
+- Unknown tools, unrepaired malformed JSON, invalid input, invalid order, and iteration exhaustion trigger fallback.
 - Fallback usage is recorded in the run trace and event log.
 
 ## API And Frontend
@@ -282,11 +284,11 @@ Do not add a dedicated ReAct trace table in the first implementation.
 
 Record compact trace-related events through the existing event log:
 
-- run started
-- tool executed
-- invalid action
-- fallback used
-- run finished
+- `react_run_started`: includes `run_id`, `provider`, `patient_id`, and `agent_version`; `assessment_id` is null until persistence creates it.
+- `react_tool_executed`: includes `run_id`, `assessment_id` when available, `tool_name`, `step_index`, and `success`.
+- `react_action_invalid`: includes `run_id`, `assessment_id` when available, `step_index`, `error_type`, and `repair_attempted`.
+- `react_fallback_used`: includes `run_id`, `assessment_id` when available, `stop_reason`, and the state fields already completed before fallback.
+- `react_run_finished`: includes `run_id`, `assessment_id`, `stop_reason`, `fallback_used`, and `step_count`.
 
 Detailed in-memory steps are still available during the request for debugging and test assertions.
 
@@ -306,15 +308,18 @@ return assessment response
 
 Fallback is used when provider-driven action selection cannot safely continue. The fallback path must use the same safety boundaries as the current prototype.
 
+Fallback must be idempotent and resume from the current runtime state. If `assessment_id` already exists, fallback must reuse that row and must not create a duplicate assessment. If `perception`, `patient_context`, `rule_result`, or `advice_text` already exist, fallback may reuse them after validating required fields. It performs only the missing steps needed to produce and persist a complete safe result.
+
 ## Tests
 
 Add focused tests for the ReAct runtime:
 
 - Valid action sequence executes tools, records observations, and returns the same assessment response shape.
-- Malformed action JSON triggers fallback.
+- Malformed action JSON records a validation observation, allows one repair attempt, and then triggers fallback if still invalid.
 - Unknown tool triggers fallback.
 - Invalid action order triggers fallback.
 - Max-iteration exhaustion triggers fallback.
+- Fallback after `persist_assessment` reuses the existing `assessment_id` and does not create a duplicate assessment row.
 - `finish` before `persist_result` is rejected.
 - Provider attempts to skip `evaluate_rules` cannot produce a final response.
 - Provider advice cannot downgrade high-risk rule output.
@@ -326,7 +331,7 @@ Keep existing API, rule, storage, and eval tests passing.
 
 - `AssessmentService.submit_assessment()` uses the ReAct runtime for initial assessments.
 - The runtime asks the provider for strict JSON actions and executes tools through a registry.
-- The loop records thoughts, actions, observations, errors, stop reason, and fallback usage.
+- The loop records rationales, actions, observations, errors, stop reason, and fallback usage without requesting or storing hidden reasoning.
 - Deterministic rules remain the only source of clinical risk classification.
 - Existing API responses and frontend behavior remain compatible.
 - Existing eval cases pass with the mock provider.
