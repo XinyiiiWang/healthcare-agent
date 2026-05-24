@@ -54,11 +54,15 @@ Action output must be valid JSON:
 {
   "thought": "Need patient context before extracting symptoms.",
   "action": "load_patient_context",
-  "action_input": {}
+  "action_input": {
+    "include_recent_assessments": true
+  }
 }
 ```
 
 The runtime validates the JSON, checks the tool name, validates action input, executes the tool, records the observation, and appends the step to the next prompt.
+
+Tool inputs are schema-validated and limited to orchestration choices, extraction focus, presentation preferences, and final summaries. The runtime owns immutable clinical inputs such as patient id, raw patient text, provider, patient context, perception, rule result, and persisted ids. Provider-supplied `action_input` cannot override runtime-owned values or provide clinical authority fields such as `risk_level`, `status`, matched rules, insufficiency rules, or contact-team recommendation.
 
 The loop stops when:
 
@@ -111,10 +115,16 @@ Loads patient context using the existing context behavior from `AssessmentServic
 Input:
 
 ```json
-{}
+{
+  "include_recent_assessments": true
+}
 ```
 
-Output includes patient id, history version, cancer type, and any inferred treatment context.
+Input schema:
+
+- `include_recent_assessments`: optional boolean, defaults to `true`.
+
+Output includes patient id, history version, cancer type, any inferred treatment context, and recent assessment summary if requested and available.
 
 ### `extract_perception`
 
@@ -123,12 +133,18 @@ Calls the selected provider's existing perception method.
 Input:
 
 ```json
-{}
+{
+  "focus": ["symptoms", "temperature", "red_flags", "missing_fields", "history_events"]
+}
 ```
+
+Input schema:
+
+- `focus`: optional array of allowed strings: `intent`, `symptoms`, `severity`, `duration`, `temperature`, `red_flags`, `missing_fields`, `language`, `history_events`.
 
 Requires `patient_context`.
 
-Output is the perception JSON currently stored by the prototype.
+Output is the perception JSON currently stored by the prototype. The `focus` list may guide the perception prompt, but the provider may not invent symptoms or omit safety-critical red flags because they were not requested.
 
 ### `persist_assessment`
 
@@ -137,8 +153,14 @@ Creates the assessment row and persists raw input, perception, context, and hist
 Input:
 
 ```json
-{}
+{
+  "reason": "Perception is available and should be persisted before rule evaluation."
+}
 ```
+
+Input schema:
+
+- `reason`: optional string, max 240 characters, used only for trace readability.
 
 Requires `perception` and `patient_context`.
 
@@ -151,8 +173,14 @@ Calls the deterministic rule engine.
 Input:
 
 ```json
-{}
+{
+  "include_clarification_options": true
+}
 ```
+
+Input schema:
+
+- `include_clarification_options`: optional boolean, defaults to `true`.
 
 Requires `perception` and `patient_context`.
 
@@ -167,8 +195,16 @@ Calls the selected provider's advice generation method.
 Input:
 
 ```json
-{}
+{
+  "language": "zh",
+  "tone": "concise_patient_facing"
+}
 ```
+
+Input schema:
+
+- `language`: optional string, allowed values `zh` or `en`; defaults to the perception language when available.
+- `tone`: optional string, allowed values `concise_patient_facing` or `plain_clinical`; defaults to `concise_patient_facing`.
 
 Requires `rule_result` and `patient_context`.
 
@@ -185,8 +221,14 @@ Persists advice, evidence, provider metadata, and versions.
 Input:
 
 ```json
-{}
+{
+  "reason": "Rule result and advice are ready to persist."
+}
 ```
+
+Input schema:
+
+- `reason`: optional string, max 240 characters, used only for trace readability.
 
 Requires `assessment_id`, `rule_result`, and `advice_text`.
 
@@ -197,8 +239,14 @@ Ends the run.
 Input:
 
 ```json
-{}
+{
+  "summary": "Assessment completed after deterministic rule evaluation and result persistence."
+}
 ```
+
+Input schema:
+
+- `summary`: required string, max 500 characters, used for trace readability and event logging.
 
 Requires `rule_result` and `result_persisted`.
 
